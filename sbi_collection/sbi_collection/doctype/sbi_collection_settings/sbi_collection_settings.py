@@ -2,13 +2,17 @@
 # For license information, please see license.txt
 
 import frappe
+from cryptography.exceptions import UnsupportedAlgorithm
 from frappe.model.document import Document
-from frappe.utils.password import get_decrypted_password
 
 from sbi_collection.crypto import load_private_key, load_public_key
 
 
 class SBICollectionSettings(Document):
+	def validate(self):
+		if self.client_private_key:
+			self._load_client_private_key()
+
 	# -------------------------------------------------------------- #
 	# Key loading - the single bridge between this DocType and crypto.py
 	# -------------------------------------------------------------- #
@@ -16,23 +20,31 @@ class SBICollectionSettings(Document):
 		"""Return loaded key objects for the crypto envelope.
 
 		Returns a tuple ``(client_private_key, sbi_public_key)``. The keys are
-		read from the attached PEM files and (for the private key) decrypted
-		using the stored passphrase when present.
+		read from the attached PEM files and the private key is decrypted
+		using its stored passphrase.
 		"""
-		password = self.get_password("client_private_key_password", raise_exception=False)
-		password = password.encode("utf-8") if password else None
-
-		with open(self._file_path(self.client_private_key), "rb") as file:
-			client_private_key = load_private_key(file.read(), password=password)
+		client_private_key = self._load_client_private_key()
 
 		with open(self._file_path(self.sbi_public_key), "rb") as file:
 			sbi_public_key = load_public_key(file.read())
 
 		return client_private_key, sbi_public_key
 
-	def get_password(self, fieldname, raise_exception=True):
-		"""Return the decrypted value of a Password-type field."""
-		return get_decrypted_password(self.doctype, self.name, fieldname, raise_exception=raise_exception)
+	def _load_client_private_key(self):
+		password = self.get_password("client_private_key_password", raise_exception=False)
+		if not password:
+			frappe.throw(frappe._("Client Private Key Password is required for an encrypted private key."))
+
+		file = frappe.get_doc("File", {"file_url": self.client_private_key})
+		if not file.is_private:
+			frappe.throw(frappe._("Client Private Key must be uploaded as a private file."))
+
+		with open(file.get_full_path(), "rb") as key_file:
+			pem_bytes = key_file.read()
+		try:
+			return load_private_key(pem_bytes, password=password.encode("utf-8"))
+		except (TypeError, ValueError, UnsupportedAlgorithm):
+			frappe.throw(frappe._("Client Private Key must be encrypted with the configured password."))
 
 	@staticmethod
 	def _file_path(file_url):

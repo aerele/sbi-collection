@@ -36,14 +36,14 @@
    "label": "RSA Keys"
   },
   {
-   "description": "Our RSA private key (PEM, generated via `openssl genrsa -out privatekey.pem 2048`). Used to decrypt the incoming <code>session_key</code>.",
+   "description": "Upload a newly issued, passphrase-protected RSA private key (PEM) as a private file. Register its public key with SBI and retire the previous key.",
    "fieldname": "client_private_key",
    "fieldtype": "Attach",
    "in_list_view": 1,
    "label": "Client Private Key"
   },
   {
-   "description": "Required only if the uploaded private key is passphrase-protected.",
+   "description": "Required for the encrypted Client Private Key. Store the passphrase here, not in the key file name or other settings.",
    "fieldname": "client_private_key_password",
    "fieldtype": "Password",
    "label": "Client Private Key Password"
